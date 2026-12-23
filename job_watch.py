@@ -25,11 +25,33 @@ from bs4 import BeautifulSoup
 # card text (case-insensitive). Add or remove terms freely.
 KEYWORDS = (
     r"social[- ]media|community|content|communications?|kommunikation|"
-    r"öffentlichkeitsarbeit|presse|events?|veranstaltung|workshop"
+    r"öffentlichkeitsarbeit|presse|events?|eventmanag|veranstaltung|workshop"
+)
+
+# These are checked against the title only, because they're too broad for card text.
+TITLE_KEYWORDS = (
+    r"\w*assistant|\w*assistenz|\w*assistent|brand[- ]?design|multi[- ]?dis[cz]iplin|"
+    r"graphic[- ]design|grafik|kommunikationsdesign|creative design|"
+    r"designer|art[- ]direct|mediengestalt"
 )
 
 # A job is dropped if its title matches any of these.
-EXCLUDE = r"software|engineer|developer|devops"
+EXCLUDE = (
+    r"software|engineer|developer|devops|"
+    r"\bintern\b|internship|praktik|werkstud|working student|"
+    r"\bhead\b|\blead\b|leiter|leitung|(?<!art )(?<!art-)\bdirector\b|"
+    # "assistant" also matches medical, tax and care jobs
+    r"medizin|zahn|steuer|pflege|nurs|dental|tax "
+)
+
+# Senior roles are dropped unless the title also says junior.
+SENIOR = r"\bsenior\b|\bsr\b"
+
+# Remote jobs that point abroad are dropped unless they also mention Berlin.
+ABROAD = (
+    r"arbeitnow\.(co\.uk|nl|fr|ch)|netherlands|london|united kingdom|"
+    r"france|paris|switzerland|amsterdam"
+)
 
 # For sources that aren't already filtered by city, the job must mention one of these.
 LOCATION = r"berlin|remote"
@@ -219,7 +241,15 @@ def wanted(job: Job, location_filtered: bool) -> bool:
         return False
     if re.search(EXCLUDE, job.title, re.I):
         return False
-    if not re.search(rf"\b({KEYWORDS})", job.text, re.I):
+    if re.search(SENIOR, job.title, re.I) and not re.search(r"junior", job.title, re.I):
+        return False
+    everything = f"{job.text} {job.url}"
+    if re.search(ABROAD, everything, re.I) and not re.search(r"berlin(?!-\d)", job.text, re.I):
+        return False
+    if not (
+        re.search(rf"\b({KEYWORDS})", job.text, re.I)
+        or re.search(rf"\b({TITLE_KEYWORDS})", job.title, re.I)
+    ):
         return False
     if not location_filtered and not re.search(LOCATION, f"{job.text} {job.url}", re.I):
         return False
