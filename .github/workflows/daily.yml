@@ -22,14 +22,17 @@ jobs:
 
       - name: Collect jobs
         id: scrape
-        run: python job_watch.py
+        shell: bash   # bash keeps the script's failure status through the pipe
+        run: |
+          date -u > last_run.log
+          python job_watch.py 2>&1 | tee -a last_run.log
         continue-on-error: true
 
-      - name: Save jobs.csv
+      - name: Save jobs.csv and the run log
         run: |
           git config user.name "job-watch"
           git config user.email "job-watch@users.noreply.github.com"
-          git add jobs.csv
+          git add jobs.csv last_run.log
           git diff --cached --quiet || git commit -m "New jobs $(date -u +%F)"
           git push
 
